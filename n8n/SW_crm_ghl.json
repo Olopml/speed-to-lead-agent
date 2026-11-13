@@ -1,0 +1,292 @@
+{
+  "name": "SW_crm_ghl",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "name": "When called by another workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// SW_crm_ghl · nodo \"Build request\" (Code, Run Once for Each Item)\n// Entrada: { operation, config, contact_id?, opportunity_id?, data? }\n// Salida:  { method, url, version, body?, qs?, operation, _t0 }\nconst BASE = ($json.config?.crm?.api_base) || 'https://services.leadconnectorhq.com';\n// Versiones probadas en la sandbox (nov 2026). Si GHL las retira, cambia aquí a 'v3'.\nconst V_CRM = '2021-07-28';\nconst V_CAL = '2021-04-15';\n\nconst { operation, config = {}, contact_id, opportunity_id, data = {} } = $json;\nif (!operation) throw new Error('SW_crm_ghl no se ejecuta solo: recibe { operation, config, ... } de otro workflow. Lánzalo desde \"TEST SW_crm_ghl\" o desde el agente.');\nconst crm = config.crm || {};\nconst appt = config.appointment || {};\nconst need = (v, name) => {\n  if (v === undefined || v === null || v === '') throw new Error(`SW_crm_ghl: falta ${name} para \"${operation}\"`);\n  return v;\n};\nconst stageId = (key) => need((crm.stages || {})[key], `config.crm.stages.${key}`);\n\nif (operation === 'noop') {\n  // Sin llamada a GHL (p. ej. leads de evals): se devuelve ok, opcionalmente simulando una reserva\n  return { json: { method: 'NOOP', operation: 'noop', simulate: data.simulate || null, slot_id: data.slot_id || null, qs: {}, body: {}, _t0: Date.now() } };\n}\nlet req;\ntry {\nswitch (operation) {\n  case 'upsert_contact':\n    req = {\n      method: 'POST', url: `${BASE}/contacts/upsert`, version: V_CRM,\n      body: {\n        locationId: need(crm.location_id, 'config.crm.location_id'),\n        firstName: data.first_name ?? null,\n        lastName: data.last_name ?? null,\n        email: data.email ?? null,\n        phone: data.phone ?? null,\n        source: data.source || 'ai-speed-to-lead',\n      },\n    };\n    break;\n  case 'create_opportunity':\n    req = {\n      method: 'POST', url: `${BASE}/opportunities/`, version: V_CRM,\n      body: {\n        pipelineId: need(crm.pipeline_id, 'config.crm.pipeline_id'),\n        locationId: need(crm.location_id, 'config.crm.location_id'),\n        name: data.name || 'AI lead',\n        status: 'open',\n        contactId: need(contact_id, 'contact_id'),\n        pipelineStageId: stageId(data.stage || 'contacted'),\n      },\n    };\n    break;\n  case 'move_stage':\n    req = {\n      method: 'PUT', url: `${BASE}/opportunities/${need(opportunity_id, 'opportunity_id')}`, version: V_CRM,\n      body: { pipelineStageId: stageId(need(data.stage, 'data.stage')), status: data.status || 'open' },\n    };\n    break;\n  case 'add_tags':\n    req = {\n      method: 'POST', url: `${BASE}/contacts/${need(contact_id, 'contact_id')}/tags`, version: V_CRM,\n      body: { tags: need(data.tags, 'data.tags') },\n    };\n    break;\n  case 'add_note':\n    req = {\n      method: 'POST', url: `${BASE}/contacts/${need(contact_id, 'contact_id')}/notes`, version: V_CRM,\n      body: { body: need(data.body, 'data.body') },\n    };\n    break;\n  case 'get_free_slots': {\n    const start = Date.now();\n    const days = data.days ?? 7;\n    req = {\n      method: 'GET',\n      url: `${BASE}/calendars/${need(appt.ghl_calendar_id, 'config.appointment.ghl_calendar_id')}/free-slots`,\n      version: V_CAL,\n      qs: { startDate: start, endDate: start + days * 86400000, timezone: appt.timezone || 'America/Chicago' },\n    };\n    break;\n  }\n  case 'book_appointment': {\n    const startTime = need(data.slot_id, 'data.slot_id');\n    const endTime = new Date(new Date(startTime).getTime() + (appt.duration_min || 45) * 60000).toISOString();\n    req = {\n      method: 'POST', url: `${BASE}/calendars/events/appointments`, version: V_CAL,\n      body: {\n        calendarId: need(appt.ghl_calendar_id, 'config.appointment.ghl_calendar_id'),\n        locationId: need(crm.location_id, 'config.crm.location_id'),\n        contactId: need(contact_id, 'contact_id'),\n        startTime,\n        endTime,\n        title: `${appt.type || 'Appointment'} - ${data.contact_name || 'AI lead'}`,\n        appointmentStatus: 'confirmed',\n      },\n    };\n    break;\n  }\n  default:\n    throw new Error(`SW_crm_ghl: operación desconocida \"${operation}\"`);\n}\n} catch (e) {\n  // Falta un dato o la operación no existe: no rompemos la ejecución, devolvemos ok=false al que llama\n  return { json: { method: 'ERROR', operation, error: e.message, qs: {}, body: {}, _t0: Date.now() } };\n}\nreturn { json: { ...req, qs: req.qs || {}, body: req.body || {}, operation, _t0: Date.now() } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Build request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "no-api-call?",
+              "leftValue": "={{ $json.method === 'NOOP' || $json.method === 'ERROR' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "No API call?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "is-get?",
+              "leftValue": "={{ $json.method === 'GET' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Is GET?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "={{ $json.version }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.qs) }}"
+      },
+      "name": "GHL API (GET)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ghl-sandbox",
+          "name": "GHL sandbox"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "={{ $json.version }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "name": "GHL API (write)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ghl-sandbox",
+          "name": "GHL sandbox"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
+    },
+    {
+      "parameters": {
+        "jsCode": "// SW_crm_ghl · nodo \"Normalize response\" (Code, Run Once for Each Item)\n// Convierte la respuesta de GHL en una salida estable para el resto de workflows:\n// { ok, operation, status_code, latency_ms, error?, contact_id?, opportunity_id?, slots?, appointment_id? }\nconst req = $('Build request').item.json;\nif (req.method === 'ERROR') {\n  return { json: { ok: false, operation: req.operation, error: req.error, latency_ms: 0 } };\n}\nif (req.method === 'NOOP') {\n  return { json: { ok: true, operation: req.simulate || 'noop', simulated: true, start_time: req.slot_id || null, appointment_id: req.simulate === 'book_appointment' ? 'simulated' : undefined, latency_ms: 0 } };\n}\nconst status = $json.statusCode;\nlet body = $json.body;\nif (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { /* texto plano */ } }\n\nconst out = { ok: status >= 200 && status < 300, operation: req.operation, status_code: status, latency_ms: Date.now() - req._t0 };\n\nif (!out.ok) {\n  const msg = body && typeof body === 'object' ? body.message : body;\n  out.error = Array.isArray(msg) ? msg.join('; ') : String(msg ?? `HTTP ${status}`);\n  return { json: out };\n}\n\nswitch (req.operation) {\n  case 'upsert_contact':\n    out.contact_id = body.contact?.id;\n    out.is_new = body.new;\n    break;\n  case 'create_opportunity':\n  case 'move_stage':\n    out.opportunity_id = body.opportunity?.id ?? body.id;\n    break;\n  case 'add_tags':\n    out.tags = body.tags;\n    break;\n  case 'add_note':\n    out.note_id = body.note?.id ?? body.id;\n    break;\n  case 'get_free_slots': {\n    // Respuesta GHL: { \"2026-11-10\": { slots: [...] }, ..., traceId }\n    // Ofrecemos huecos a partir de dentro de 2 h: el primero de la mañana y el primero de la tarde de cada día, máx. 6.\n    const minStart = Date.now() + 2 * 3600 * 1000;\n    const picked = [];\n    for (const [day, v] of Object.entries(body || {})) {\n      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day) || !Array.isArray(v?.slots)) continue;\n      const future = v.slots.filter((s) => new Date(s).getTime() >= minStart);\n      const hour = (s) => Number(s.slice(11, 13));\n      const morning = future.find((s) => hour(s) < 12);\n      const afternoon = future.find((s) => hour(s) >= 13);\n      for (const s of [morning, afternoon]) if (s) picked.push(s);\n    }\n    out.slots = picked.slice(0, 6);\n    out.total_days = Object.keys(body || {}).filter((k) => /^\\d{4}-\\d{2}-\\d{2}$/.test(k)).length;\n    break;\n  }\n  case 'book_appointment':\n    out.appointment_id = body.id ?? body.appointment?.id;\n    out.start_time = body.startTime;\n    break;\n}\nreturn { json: out };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Normalize response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Build request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build request": {
+      "main": [
+        [
+          {
+            "node": "No API call?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No API call?": {
+      "main": [
+        [
+          {
+            "node": "Normalize response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is GET?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is GET?": {
+      "main": [
+        [
+          {
+            "node": "GHL API (GET)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GHL API (write)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GHL API (GET)": {
+      "main": [
+        [
+          {
+            "node": "Normalize response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GHL API (write)": {
+      "main": [
+        [
+          {
+            "node": "Normalize response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

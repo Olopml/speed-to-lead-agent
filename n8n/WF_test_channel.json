@@ -1,0 +1,211 @@
+{
+  "name": "WF_test_channel (evals)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "test-intake",
+        "responseMode": "lastNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "name": "test-intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "test-intake",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "eval-token",
+          "name": "Eval webhook token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body || {};\nreturn { json: { vertical: b.vertical || 'ghl_demo', first_name: b.first_name || null, source: 'eval', channel: 'test',\n  consent: b.consent !== false, external_ref: 'eval:' + b.lead_ref } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Intake input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_intake"
+        },
+        "options": {}
+      },
+      "name": "Intake",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return { json: { reply: $json.reply, status: $json.status } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Intake response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "test-inbound",
+        "responseMode": "lastNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "name": "test-inbound",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        250
+      ],
+      "webhookId": "test-inbound",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "eval-token",
+          "name": "Eval webhook token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body || {};\nreturn { json: { external_ref: 'eval:' + b.lead_ref, message_id: 'eval-' + b.message_id, text: b.text } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Core input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_core"
+        },
+        "options": {}
+      },
+      "name": "Agent turn",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return { json: { reply: $json.reply, status: $json.status, action: $json.action, reason: $json.reason,\n  offered_slot_ids: $json.offered_slot_ids || [], booked_slot_id: $json.booked_slot_id || null,\n  guardrail_blocks: $json.guardrail_blocks || [], duplicate: !!$json.duplicate } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Core response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        250
+      ]
+    }
+  ],
+  "connections": {
+    "test-intake": {
+      "main": [
+        [
+          {
+            "node": "Intake input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intake input": {
+      "main": [
+        [
+          {
+            "node": "Intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intake": {
+      "main": [
+        [
+          {
+            "node": "Intake response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "test-inbound": {
+      "main": [
+        [
+          {
+            "node": "Core input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Core input": {
+      "main": [
+        [
+          {
+            "node": "Agent turn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent turn": {
+      "main": [
+        [
+          {
+            "node": "Core response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

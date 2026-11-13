@@ -1,0 +1,445 @@
+{
+  "name": "WF_inbound (WhatsApp)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "twilio-inbound",
+        "responseMode": "onReceived",
+        "options": {
+          "responseData": "<Response></Response>",
+          "responseContentType": "text/xml"
+        }
+      },
+      "name": "Twilio webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "twilio-inbound"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body || {};\nreturn { json: { phone: String(b.From || '').replace('whatsapp:', '').replace(/[^\\d+]/g, ''), text: String(b.Body || '').trim(),\n  message_id: b.MessageSid || b.SmsMessageSid || ('tw-' + Date.now()), profile_name: b.ProfileName || null, _t0: Date.now() } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Map Twilio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select find_lead_by_phone($1) as r",
+        "options": {
+          "queryReplacement": "={{ $json.phone }}"
+        }
+      },
+      "name": "Find lead",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "leads-app",
+          "name": "leads_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "known-lead?",
+              "leftValue": "={{ $json.r !== null && $json.r !== undefined && $json.r.id !== undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Known lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('Map Twilio').item.json;\nreturn { json: { lead_id: $json.r.id, message_id: m.message_id, text: m.text } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Core input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_core"
+        },
+        "options": {}
+      },
+      "name": "Agent turn",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('Map Twilio').item.json;\nreturn { json: { vertical: 'ghl_demo', source: 'whatsapp_inbound', channel: 'whatsapp', consent: true,\n  first_name: (m.profile_name || '').split(' ')[0] || null, phone: m.phone, external_ref: 'wa:' + m.message_id } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "New lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_intake"
+        },
+        "options": {}
+      },
+      "name": "Intake",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return { json: { lead_id: $json.lead_id, text: $json.reply || null } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Reply to send",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return { json: { lead_id: $json.lead_id, text: $json.reply || null } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "First message to send",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_channel_send"
+        },
+        "options": {}
+      },
+      "name": "Send WhatsApp",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_channel_send"
+        },
+        "options": {}
+      },
+      "name": "Send greeting",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('Map Twilio').item.json;\nreturn { json: { lead_id: $('Intake').item.json.lead_id, message_id: m.message_id, text: m.text } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "First turn input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_core"
+        },
+        "options": {}
+      },
+      "name": "First agent turn",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1980,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return { json: { lead_id: $json.lead_id, text: $json.reply || null } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "First turn reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_channel_send"
+        },
+        "options": {}
+      },
+      "name": "Send first answer",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Twilio webhook": {
+      "main": [
+        [
+          {
+            "node": "Map Twilio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Twilio": {
+      "main": [
+        [
+          {
+            "node": "Find lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find lead": {
+      "main": [
+        [
+          {
+            "node": "Known lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known lead?": {
+      "main": [
+        [
+          {
+            "node": "Core input",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "New lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Core input": {
+      "main": [
+        [
+          {
+            "node": "Agent turn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent turn": {
+      "main": [
+        [
+          {
+            "node": "Reply to send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to send": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New lead": {
+      "main": [
+        [
+          {
+            "node": "Intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intake": {
+      "main": [
+        [
+          {
+            "node": "First message to send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First message to send": {
+      "main": [
+        [
+          {
+            "node": "Send greeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send greeting": {
+      "main": [
+        [
+          {
+            "node": "First turn input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First turn input": {
+      "main": [
+        [
+          {
+            "node": "First agent turn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First agent turn": {
+      "main": [
+        [
+          {
+            "node": "First turn reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First turn reply": {
+      "main": [
+        [
+          {
+            "node": "Send first answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

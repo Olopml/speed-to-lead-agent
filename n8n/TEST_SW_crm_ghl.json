@@ -1,0 +1,424 @@
+{
+  "name": "TEST SW_crm_ghl",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Run test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// IDs de los subworkflows: están en su URL, después de /workflow/\nconst ids = { SW_crm_ghl: 'PEGA_ID_SW_crm_ghl', SW_intake: 'PEGA_ID_SW_intake', SW_core: 'PEGA_ID_SW_core' };\nconst config = {\n  \"crm\": {\n    \"adapter\": \"ghl\",\n    \"pipeline_id\": \"ep9fBKqLaAA8Sd6bluYv\",\n    \"stages\": {\n      \"contacted\": \"50424cd6-aac1-4a82-ae8d-815d535e4203\",\n      \"qualifying\": \"1aa3b854-ee40-4807-888b-3211398ae4e1\",\n      \"booked\": \"41b4851c-434e-4708-bd4b-42c1fc025487\",\n      \"nurture\": \"73390245-57f9-40e4-a3b5-ce8f417b01c7\",\n      \"handoff\": \"6c4a57c5-cef4-4efe-a550-943ba132dc41\"\n    },\n    \"tags\": {\n      \"ai_qualified\": \"ai-qualified\",\n      \"ai_handoff\": \"ai-handoff\",\n      \"opted_out\": \"opted-out\"\n    },\n    \"location_id\": \"7xhhOQn7zooffZf75m6s\"\n  },\n  \"appointment\": {\n    \"type\": \"Free roof assessment\",\n    \"duration_min\": 45,\n    \"ghl_calendar_id\": \"WowCA7v8t518xh9h7OBa\",\n    \"timezone\": \"America/Chicago\"\n  }\n};\nconst test_lead = { first_name: 'Test', last_name: 'Lead', phone: '+15125550123', email: 'test.lead@example.com' };\nObject.assign(globalThis, {});\nreturn [{ json: { ids, config, test_lead } }];"
+      },
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { operation: 'upsert_contact', config: $('Settings').first().json.config, data: $('Settings').first().json.test_lead } }];"
+      },
+      "name": "Prep 1 upsert_contact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_crm_ghl }}"
+        },
+        "options": {}
+      },
+      "name": "Call 1 upsert_contact",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        400,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { operation: 'create_opportunity', config: $('Settings').first().json.config, contact_id: $('Call 1 upsert_contact').first().json.contact_id, data: { name: 'Test Lead - solar', stage: 'contacted' } } }];"
+      },
+      "name": "Prep 2 create_opportunity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_crm_ghl }}"
+        },
+        "options": {}
+      },
+      "name": "Call 2 create_opportunity",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        620,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { operation: 'add_tags', config: $('Settings').first().json.config, contact_id: $('Call 1 upsert_contact').first().json.contact_id, data: { tags: ['ai-qualified', 'test'] } } }];"
+      },
+      "name": "Prep 3 add_tags",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_crm_ghl }}"
+        },
+        "options": {}
+      },
+      "name": "Call 3 add_tags",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        840,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { operation: 'add_note', config: $('Settings').first().json.config, contact_id: $('Call 1 upsert_contact').first().json.contact_id, data: { body: '- Test note from SW_crm_ghl' } } }];"
+      },
+      "name": "Prep 4 add_note",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_crm_ghl }}"
+        },
+        "options": {}
+      },
+      "name": "Call 4 add_note",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1060,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { operation: 'get_free_slots', config: $('Settings').first().json.config } }];"
+      },
+      "name": "Prep 5 get_free_slots",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_crm_ghl }}"
+        },
+        "options": {}
+      },
+      "name": "Call 5 get_free_slots",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { operation: 'book_appointment', config: $('Settings').first().json.config, contact_id: $('Call 1 upsert_contact').first().json.contact_id, data: { slot_id: ($('Call 5 get_free_slots').first().json.slots || [])[0], contact_name: 'Test Lead' } } }];"
+      },
+      "name": "Prep 6 book_appointment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_crm_ghl }}"
+        },
+        "options": {}
+      },
+      "name": "Call 6 book_appointment",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1500,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { operation: 'move_stage', config: $('Settings').first().json.config, opportunity_id: $('Call 2 create_opportunity').first().json.opportunity_id, data: { stage: 'booked' } } }];"
+      },
+      "name": "Prep 7 move_stage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_crm_ghl }}"
+        },
+        "options": {}
+      },
+      "name": "Call 7 move_stage",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1720,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const names = [\"Call 1 upsert_contact\", \"Call 2 create_opportunity\", \"Call 3 add_tags\", \"Call 4 add_note\", \"Call 5 get_free_slots\", \"Call 6 book_appointment\", \"Call 7 move_stage\"];\nreturn names.map(n => { const j = $(n).first().json; return { json: { step: n.replace('Call ', ''), ok: j.ok, status: j.status_code, ms: j.latency_ms, error: j.error || null } }; });"
+      },
+      "name": "Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1940,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run test": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Prep 1 upsert_contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep 1 upsert_contact": {
+      "main": [
+        [
+          {
+            "node": "Call 1 upsert_contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 1 upsert_contact": {
+      "main": [
+        [
+          {
+            "node": "Prep 2 create_opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep 2 create_opportunity": {
+      "main": [
+        [
+          {
+            "node": "Call 2 create_opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 2 create_opportunity": {
+      "main": [
+        [
+          {
+            "node": "Prep 3 add_tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep 3 add_tags": {
+      "main": [
+        [
+          {
+            "node": "Call 3 add_tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 3 add_tags": {
+      "main": [
+        [
+          {
+            "node": "Prep 4 add_note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep 4 add_note": {
+      "main": [
+        [
+          {
+            "node": "Call 4 add_note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 4 add_note": {
+      "main": [
+        [
+          {
+            "node": "Prep 5 get_free_slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep 5 get_free_slots": {
+      "main": [
+        [
+          {
+            "node": "Call 5 get_free_slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 5 get_free_slots": {
+      "main": [
+        [
+          {
+            "node": "Prep 6 book_appointment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep 6 book_appointment": {
+      "main": [
+        [
+          {
+            "node": "Call 6 book_appointment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 6 book_appointment": {
+      "main": [
+        [
+          {
+            "node": "Prep 7 move_stage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep 7 move_stage": {
+      "main": [
+        [
+          {
+            "node": "Call 7 move_stage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 7 move_stage": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

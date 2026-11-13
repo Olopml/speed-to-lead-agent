@@ -1,0 +1,243 @@
+{
+  "name": "SW_intake",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "name": "When called by another workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select intake_begin($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "name": "Begin intake",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "leads-app",
+          "name": "leads_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $json.r;\nconst inp = $('When called by another workflow').item.json;\nconst lead = r.lead;\nconst skipCrm = r.existing || lead.source === 'eval';\nreturn { json: {\n  operation: skipCrm ? 'noop' : 'upsert_contact', config: r.config,\n  data: { first_name: inp.first_name, last_name: inp.last_name, phone: inp.phone, email: inp.email },\n  _existing: r.existing, _lead: lead, _config: r.config, _t0: Date.now(),\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Route",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_crm_ghl"
+        },
+        "options": {}
+      },
+      "name": "CRM contact",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Route').item.json;\nconst contactId = $json.contact_id || null;\nconst doIt = !r._existing && r._lead.source !== 'eval' && contactId;\nreturn { json: {\n  operation: doIt ? 'create_opportunity' : 'noop', config: r._config, contact_id: contactId,\n  data: { name: `${r._lead.first_name || 'Lead'} - ${r._config.business?.name || ''}`.trim(), stage: 'contacted' },\n  _contact_ok: $json.ok, _contact_error: $json.error || null,\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Opportunity op",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_crm_ghl"
+        },
+        "options": {}
+      },
+      "name": "CRM opportunity",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Route').item.json;\nconst o = $('Opportunity op').item.json;\nconst cfg = r._config;\nconst reply = r._existing ? null : (cfg.agent?.first_message || 'Hi {first_name}!')\n  .replaceAll('{first_name}', r._lead.first_name || 'there')\n  .replaceAll('{business_name}', cfg.business?.name || '');\nreturn { json: {\n  skip: r._existing,\n  payload: { lead_id: r._lead.id, crm_contact_id: o.contact_id, crm_opportunity_id: $json.opportunity_id || null,\n             reply, latency_ms: Date.now() - r._t0,\n             payload: { crm_contact_error: o._contact_error, crm_opportunity_error: $json.ok === false ? $json.error : null } },\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "First message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select case when $2::boolean then null else intake_commit($1::jsonb) end as r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json.payload) }}, {{ $json.skip }}"
+        }
+      },
+      "name": "Commit intake",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1540,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "leads-app",
+          "name": "leads_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Route').item.json;\nconst f = $('First message').item.json;\nreturn { json: {\n  lead_id: r._lead.id, existing: r._existing, reply: f.payload.reply,\n  status: r._existing ? r._lead.status : 'qualifying',\n  crm_contact_id: f.payload.crm_contact_id || r._lead.crm_contact_id || null,\n  crm_opportunity_id: f.payload.crm_opportunity_id || r._lead.crm_opportunity_id || null,\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Begin intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Begin intake": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "CRM contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM contact": {
+      "main": [
+        [
+          {
+            "node": "Opportunity op",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Opportunity op": {
+      "main": [
+        [
+          {
+            "node": "CRM opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM opportunity": {
+      "main": [
+        [
+          {
+            "node": "First message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First message": {
+      "main": [
+        [
+          {
+            "node": "Commit intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Commit intake": {
+      "main": [
+        [
+          {
+            "node": "Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

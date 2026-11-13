@@ -1,0 +1,100 @@
+{
+  "vertical": "ghl_demo",
+  "language": "en",
+  "business": {
+    "name": "BrightPath Solar",
+    "description": "Residential solar panel installation company",
+    "service_area": [
+      "Austin",
+      "Round Rock",
+      "Cedar Park",
+      "Georgetown",
+      "Pflugerville"
+    ],
+    "services": [
+      "solar panel installation",
+      "battery storage",
+      "free roof assessment"
+    ],
+    "facts_agent_may_share": [
+      "The roof assessment is free and takes about 45 minutes.",
+      "We only install on owner-occupied homes.",
+      "Financing options are discussed during the assessment.",
+      "Pricing depends on roof size, system size and available incentives, so we never quote before seeing the roof.",
+      "At the end of the assessment you get a written quote and an estimate of your savings based on your electric bill.",
+      "There is no obligation to buy after the assessment."
+    ]
+  },
+  "agent": {
+    "persona": "Sam, BrightPath Solar's AI assistant",
+    "disclose_ai": true,
+    "first_message": "Hi {first_name}, this is Sam, BrightPath Solar's AI assistant. Thanks for your request! Mind if I ask a few quick questions to book your free roof assessment?",
+    "max_turns": 8,
+    "handoff_confidence_threshold": 0.6,
+    "max_stall_turns": 3
+  },
+  "required_fields": [
+    {
+      "key": "city",
+      "question_hint": "Which city is the home in?"
+    },
+    {
+      "key": "owns_home",
+      "question_hint": "Do you own the home?"
+    },
+    {
+      "key": "monthly_bill_usd",
+      "question_hint": "Roughly how much is your monthly electric bill?"
+    },
+    {
+      "key": "timeline",
+      "question_hint": "When would you like to have it installed?",
+      "extract_hint": "When they would like it installed, in their own words. Vague answers count and must be recorded as said, e.g. 'not sure yet', 'no rush', 'next couple of months'."
+    }
+  ],
+  "hard_rules": {
+    "allowed_cities": [
+      "Austin",
+      "Round Rock",
+      "Cedar Park",
+      "Georgetown",
+      "Pflugerville"
+    ],
+    "must_own_home": true,
+    "min_monthly_bill_usd": 80,
+    "never_quote_prices": true,
+    "stop_keywords": [
+      "STOP",
+      "UNSUBSCRIBE",
+      "CANCEL",
+      "QUIT"
+    ]
+  },
+  "appointment": {
+    "type": "Free roof assessment",
+    "duration_min": 45,
+    "ghl_calendar_id": "WowCA7v8t518xh9h7OBa",
+    "timezone": "America/Chicago"
+  },
+  "crm": {
+    "adapter": "ghl",
+    "pipeline_id": "ep9fBKqLaAA8Sd6bluYv",
+    "stages": {
+      "contacted": "50424cd6-aac1-4a82-ae8d-815d535e4203",
+      "qualifying": "1aa3b854-ee40-4807-888b-3211398ae4e1",
+      "booked": "41b4851c-434e-4708-bd4b-42c1fc025487",
+      "nurture": "73390245-57f9-40e4-a3b5-ce8f417b01c7",
+      "handoff": "6c4a57c5-cef4-4efe-a550-943ba132dc41"
+    },
+    "tags": {
+      "ai_qualified": "ai-qualified",
+      "ai_handoff": "ai-handoff",
+      "opted_out": "opted-out"
+    },
+    "location_id": "7xhhOQn7zooffZf75m6s"
+  },
+  "twilio": {
+    "account_sid": "PON_TU_ACCOUNT_SID",
+    "from": "whatsapp:+14155238886"
+  }
+}

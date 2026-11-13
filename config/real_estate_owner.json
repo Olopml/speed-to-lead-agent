@@ -1,0 +1,49 @@
+{
+  "vertical": "real_estate_owner",
+  "language": "es",
+  "business": {
+    "name": "NOMBRE DE LA AGENCIA",
+    "description": "Agencia inmobiliaria en Almería; capta propietarios que quieren vender",
+    "service_area": ["Almería", "Retamar", "El Toyo", "Cabo de Gata", "Huércal de Almería", "Viator", "Aguadulce", "Roquetas de Mar"],
+    "services": ["valoración gratuita de la vivienda", "venta en exclusiva"],
+    "facts_agent_may_share": [
+      "La visita de valoración es gratuita y sin compromiso.",
+      "Un agente de la oficina hace la valoración en persona."
+    ]
+  },
+  "agent": {
+    "persona": "el asistente de IA de la agencia",
+    "disclose_ai": true,
+    "first_message": "Hola {first_name}, soy el asistente de IA de {business_name}. Gracias por pedir la valoración de tu vivienda. ¿Te puedo hacer 3 preguntas rápidas para preparar la visita?",
+    "max_turns": 8,
+    "handoff_confidence_threshold": 0.6,
+    "human_in_the_loop": true
+  },
+  "required_fields": [
+    {"key": "property_type", "question_hint": "¿Qué tipo de vivienda es (piso, casa, adosado, local)?"},
+    {"key": "zone", "question_hint": "¿En qué zona o barrio está?"},
+    {"key": "timeline", "question_hint": "¿Cuándo te gustaría vender?"},
+    {"key": "reason", "question_hint": "¿Qué te lleva a plantearte la venta?"},
+    {"key": "other_agency", "question_hint": "¿Está ya anunciada o con otra agencia?"}
+  ],
+  "hard_rules": {
+    "allowed_zones": ["Almería", "Retamar", "El Toyo", "Cabo de Gata", "Huércal de Almería", "Viator", "Aguadulce", "Roquetas de Mar"],
+    "never_give_valuation_figures": true,
+    "never_quote_fees": true,
+    "stop_keywords": ["BAJA", "STOP", "NO MOLESTAR"]
+  },
+  "appointment": {
+    "type": "Visita de valoración",
+    "duration_min": 45,
+    "calendar": "REPLACE"
+  },
+  "crm": {
+    "adapter": "sheets",
+    "spreadsheet_id": "REPLACE"
+  },
+  "_notas": [
+    "v0 del piloto: human_in_the_loop = true → Claude puntúa y redacta el primer WhatsApp y el agente humano lo envía desde su móvil.",
+    "La landing debe recoger consentimiento explícito (RGPD) antes de cualquier contacto.",
+    "Rellena zonas y nombre con los datos reales de la agencia de tu padre; las de arriba son un ejemplo."
+  ]
+}

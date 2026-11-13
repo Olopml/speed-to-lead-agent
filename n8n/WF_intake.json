@@ -1,0 +1,133 @@
+{
+  "name": "WF_intake (GHL form)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ghl-new-lead",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "GHL form webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "ghl-new-lead"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body || {};\nconst q = $json.query || {};\nconst c = b.contact || {};\nconst contactId = b.contact_id || b.contactId || c.id || b.id || null;\nconst full = b.full_name || b.name || '';\nconst phone = String(b.phone || c.phone || '').replace(/[^\\d+]/g, '') || null;\nreturn { json: {\n  vertical: q.vertical || 'ghl_demo', source: 'ghl_form', channel: 'whatsapp', consent: true,\n  first_name: b.first_name || b.firstName || c.firstName || full.split(' ')[0] || null,\n  last_name: b.last_name || b.lastName || c.lastName || null,\n  email: b.email || c.email || null, phone,\n  external_ref: 'ghl:' + (contactId || phone) + ':' + Math.floor(Date.now() / 60000),\n  _t0: Date.now(),\n} };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Map GHL payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_intake"
+        },
+        "options": {}
+      },
+      "name": "Intake",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Si el lead ya existía (webhook repetido), no se reenvía el primer mensaje\nreturn { json: { lead_id: $json.lead_id, text: $json.existing ? null : $json.reply } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Message to send",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "SW_channel_send"
+        },
+        "options": {}
+      },
+      "name": "Send WhatsApp",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "GHL form webhook": {
+      "main": [
+        [
+          {
+            "node": "Map GHL payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map GHL payload": {
+      "main": [
+        [
+          {
+            "node": "Intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intake": {
+      "main": [
+        [
+          {
+            "node": "Message to send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message to send": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

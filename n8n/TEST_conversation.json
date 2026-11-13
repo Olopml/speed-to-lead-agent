@@ -1,0 +1,373 @@
+{
+  "name": "TEST conversation",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Run test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// IDs de los subworkflows: están en su URL, después de /workflow/\nconst ids = { SW_crm_ghl: 'PEGA_ID_SW_crm_ghl', SW_intake: 'PEGA_ID_SW_intake', SW_core: 'PEGA_ID_SW_core' };\nconst lead = { vertical: 'ghl_demo', first_name: 'Jordan', last_name: 'Test', phone: '+15125550199',\n  email: 'jordan.test@example.com', source: 'manual_test', channel: 'test', consent: true };\nconst turns = [\"Hi! It's in Austin\", \"Yes, I own the house\", \"Around 180 dollars a month\", \"This month if possible\", \"2\"];\nconst run = Date.now().toString(36);\nreturn [{ json: { ids, run, lead: { ...lead, external_ref: 'test:' + run }, turns } }];"
+      },
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Settings').first().json.lead }];"
+      },
+      "name": "Prep intake",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_intake }}"
+        },
+        "options": {}
+      },
+      "name": "Intake",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        400,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { lead_id: $('Intake').first().json.lead_id, message_id: $('Settings').first().json.run + '-1', text: $('Settings').first().json.turns[0] } }];"
+      },
+      "name": "Prep turn 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_core }}"
+        },
+        "options": {}
+      },
+      "name": "Turn 1",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        620,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { lead_id: $('Intake').first().json.lead_id, message_id: $('Settings').first().json.run + '-2', text: $('Settings').first().json.turns[1] } }];"
+      },
+      "name": "Prep turn 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_core }}"
+        },
+        "options": {}
+      },
+      "name": "Turn 2",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        840,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { lead_id: $('Intake').first().json.lead_id, message_id: $('Settings').first().json.run + '-3', text: $('Settings').first().json.turns[2] } }];"
+      },
+      "name": "Prep turn 3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_core }}"
+        },
+        "options": {}
+      },
+      "name": "Turn 3",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1060,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { lead_id: $('Intake').first().json.lead_id, message_id: $('Settings').first().json.run + '-4', text: $('Settings').first().json.turns[3] } }];"
+      },
+      "name": "Prep turn 4",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_core }}"
+        },
+        "options": {}
+      },
+      "name": "Turn 4",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { lead_id: $('Intake').first().json.lead_id, message_id: $('Settings').first().json.run + '-5', text: $('Settings').first().json.turns[4] } }];"
+      },
+      "name": "Prep turn 5",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.ids.SW_core }}"
+        },
+        "options": {}
+      },
+      "name": "Turn 5",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1500,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const S = $('Settings').first().json;\nconst rows = [{ json: { who: 'AGENT', text: $('Intake').first().json.reply, status: 'qualifying' } }];\nS.turns.forEach((t, i) => { const o = $(`Turn ${i + 1}`).first().json;\n  rows.push({ json: { who: 'LEAD', text: t } });\n  rows.push({ json: { who: 'AGENT', text: o.reply, status: o.status, action: o.action, reason: o.reason, booked: o.booked_slot_id } }); });\nreturn rows;"
+      },
+      "name": "Transcript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run test": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Prep intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep intake": {
+      "main": [
+        [
+          {
+            "node": "Intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intake": {
+      "main": [
+        [
+          {
+            "node": "Prep turn 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep turn 1": {
+      "main": [
+        [
+          {
+            "node": "Turn 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Turn 1": {
+      "main": [
+        [
+          {
+            "node": "Prep turn 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep turn 2": {
+      "main": [
+        [
+          {
+            "node": "Turn 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Turn 2": {
+      "main": [
+        [
+          {
+            "node": "Prep turn 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep turn 3": {
+      "main": [
+        [
+          {
+            "node": "Turn 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Turn 3": {
+      "main": [
+        [
+          {
+            "node": "Prep turn 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep turn 4": {
+      "main": [
+        [
+          {
+            "node": "Turn 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Turn 4": {
+      "main": [
+        [
+          {
+            "node": "Prep turn 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep turn 5": {
+      "main": [
+        [
+          {
+            "node": "Turn 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Turn 5": {
+      "main": [
+        [
+          {
+            "node": "Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

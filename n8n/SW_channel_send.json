@@ -1,0 +1,270 @@
+{
+  "name": "SW_channel_send",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "name": "When called by another workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select coalesce((select jsonb_build_object('lead', jsonb_build_object('id', l.id, 'phone', l.phone_e164, 'channel', l.channel,\n  'status', l.status), 'config', c.config) from leads l join vertical_config c on c.vertical = l.vertical where l.id = $1::bigint),\n  '{}'::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ $json.lead_id }}"
+        }
+      },
+      "name": "Load lead",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "leads-app",
+          "name": "leads_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const inp = $('When called by another workflow').item.json;\nconst { lead, config = {} } = $json.r || {};\nconst tw = config.twilio || {};\nconst text = inp.text;\nconst base = { lead_id: inp.lead_id ?? null, _t0: Date.now() };\nif (!lead) return { json: { ...base, method: 'ERROR', error: 'lead_not_found' } };\nif (lead.channel !== 'whatsapp' || !text) return { json: { ...base, method: 'NOOP' } };\nif (!lead.phone) return { json: { ...base, method: 'ERROR', error: 'lead sin teléfono' } };\nif (!tw.account_sid || !tw.from) return { json: { ...base, method: 'ERROR', error: 'config.twilio.account_sid / from no configurados' } };\nreturn { json: { ...base, method: 'POST',\n  url: `${tw.api_base || 'https://api.twilio.com'}/2010-04-01/Accounts/${tw.account_sid}/Messages.json`,\n  form: { From: tw.from, To: 'whatsapp:' + lead.phone, Body: text } } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Build message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "send?",
+              "leftValue": "={{ $json.method === 'POST' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "From",
+              "value": "={{ $json.form.From }}"
+            },
+            {
+              "name": "To",
+              "value": "={{ $json.form.To }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $json.form.Body }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "name": "Twilio API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -100
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilio",
+          "name": "Twilio"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Build message').item.json;\nif (req.method !== 'POST') {\n  return { json: { lead_id: req.lead_id, ok: req.method === 'NOOP', skipped: true, sid: null, error: req.error || null, latency_ms: 0 } };\n}\nconst ok = $json.statusCode >= 200 && $json.statusCode < 300;\nlet body = $json.body;\nif (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = { message: body }; } }\nreturn { json: { lead_id: req.lead_id, ok, skipped: false, sid: body?.sid || null, status_code: $json.statusCode,\n  error: ok ? null : `${body?.code || ''} ${body?.message || 'HTTP ' + $json.statusCode}`.trim(), latency_ms: Date.now() - req._t0 } };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select case when $1::jsonb->>'lead_id' is null then null else log_event($1::jsonb) end as r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify({ lead_id: $json.lead_id, type: $json.skipped ? ($json.ok ? 'message_skipped' : 'error') : ($json.ok ? 'message_sent' : 'error'), latency_ms: $json.latency_ms, payload: { step: 'channel_send', sid: $json.sid, error: $json.error } }) }}"
+        }
+      },
+      "name": "Log",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1320,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "leads-app",
+          "name": "leads_app"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return { json: $('Normalize').item.json };",
+        "mode": "runOnceForEachItem"
+      },
+      "name": "Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When called by another workflow": {
+      "main": [
+        [
+          {
+            "node": "Load lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load lead": {
+      "main": [
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build message": {
+      "main": [
+        [
+          {
+            "node": "Send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send?": {
+      "main": [
+        [
+          {
+            "node": "Twilio API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio API": {
+      "main": [
+        [
+          {
+            "node": "Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize": {
+      "main": [
+        [
+          {
+            "node": "Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log": {
+      "main": [
+        [
+          {
+            "node": "Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

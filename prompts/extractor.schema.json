@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LeadExtraction",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fields", "missing", "intent", "qualified", "reason", "confidence"],
+  "properties": {
+    "fields": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}},
+    "missing": {"type": "array", "items": {"type": "string"}},
+    "intent": {"type": "string", "enum": ["book", "question", "angry", "human", "stop", "other"]},
+    "qualified": {"type": ["boolean", "null"]},
+    "reason": {"type": "string"},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1}
+  }
+}
