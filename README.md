@@ -98,6 +98,15 @@ docker compose up -d                  # n8n + Postgres + HTTPS
 Import the workflows from `n8n/` (no credentials inside), create the credentials (Anthropic, GoHighLevel, Twilio,
 Postgres, eval token) and publish them. Code changes are deployed with `scripts/deploy_code.sh n8n/SW_core.json`.
 
+## Try it locally (no n8n, WhatsApp or CRM)
+
+```bash
+export ANTHROPIC_API_KEY=...
+node evals/local_channel.js ghl_demo      # chat at http://localhost:5679, same decision code as the n8n workflow
+```
+It exposes the same test contract as `WF_test_channel`, so the eval suite runs against it with
+`N8N_BASE_URL=http://localhost:5679`. Calendar slots are fictional and nothing is stored.
+
 ## What I'd change in production
 
 Approved WhatsApp templates for the first message (outside the 24 h window) · Twilio request-signature validation

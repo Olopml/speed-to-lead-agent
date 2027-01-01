@@ -150,6 +150,8 @@ function decide({ lead, config, state, pre, extraction }) {
   const zones = rules.allowed_cities || rules.allowed_zones;
   const zone = fields.city ?? fields.zone;
   if (zone && zones && !zones.some((z) => sameZone(zone, z))) return out('nurture', 'nurture', 'out_of_area');
+  if (zone && (rules.excluded_zones || []).some((z) => sameZone(zone, z))) return out('nurture', 'nurture', 'out_of_area');
+  if (rules.reject_if_exclusive && fields.has_exclusive_agency === true) return out('nurture', 'nurture', 'exclusive_with_other_agency');
   if (rules.must_own_home && fields.owns_home === false) return out('nurture', 'nurture', 'not_owner');
   if (rules.min_monthly_bill_usd && typeof fields.monthly_bill_usd === 'number' && fields.monthly_bill_usd < rules.min_monthly_bill_usd) {
     return out('nurture', 'nurture', 'bill_too_low');
@@ -223,7 +225,7 @@ function responderRequest({ config, decision, messages }) {
     max_tokens: 1024, // el modelo puede razonar antes de escribir: con poco margen el mensaje sale cortado
     system: [
       `You are ${config.agent?.persona}, texting on WhatsApp on behalf of ${config.business?.name} (${config.business?.description}).`,
-      `Write in ${lang}. You are an AI assistant and say so if asked.`,
+      `${config.agent?.match_lead_language ? `Write in the language of the lead's last message (default ${lang}).` : `Write in ${lang}.`} You are an AI assistant and say so if asked.`,
       'You do NOT decide anything: you only write the message for the ACTION you are given.',
       'One short message, at most 2 sentences plus a list if the action requires one, at most one question. No emojis, no marketing language.',
       `Only use these facts: ${JSON.stringify(config.business?.facts_agent_may_share || [])}. Never mention prices, fees, discounts, valuations or any amount of money, and do not repeat amounts the lead gave you (such as their bill).`,

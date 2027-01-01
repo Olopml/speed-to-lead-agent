@@ -14,7 +14,8 @@
   "agent": {
     "persona": "el asistente de IA de la agencia",
     "disclose_ai": true,
-    "first_message": "Hola {first_name}, soy el asistente de IA de {business_name}. Gracias por pedir la valoración de tu vivienda. ¿Te puedo hacer 3 preguntas rápidas para preparar la visita?",
+    "match_lead_language": true,
+    "first_message": "Hola {first_name}, soy el asistente de IA de {business_name}. Gracias por pedir la valoración de tu vivienda. ¿Te puedo hacer unas preguntas rápidas para preparar la visita?",
     "max_turns": 8,
     "handoff_confidence_threshold": 0.6,
     "human_in_the_loop": true
@@ -24,10 +25,13 @@
     {"key": "zone", "question_hint": "¿En qué zona o barrio está?"},
     {"key": "timeline", "question_hint": "¿Cuándo te gustaría vender?"},
     {"key": "reason", "question_hint": "¿Qué te lleva a plantearte la venta?"},
-    {"key": "other_agency", "question_hint": "¿Está ya anunciada o con otra agencia?"}
+    {"key": "other_agency", "question_hint": "¿Está ya anunciada o con otra agencia?"},
+    {"key": "has_exclusive_agency", "question_hint": "¿Tienes firmada una exclusiva con otra agencia?", "extract_hint": "true only if they say another agency holds a signed exclusive; false if they say there is no other agency or no exclusive; else null."}
   ],
   "hard_rules": {
-    "allowed_zones": ["Almería", "Retamar", "El Toyo", "Cabo de Gata", "Huércal de Almería", "Viator", "Aguadulce", "Roquetas de Mar"],
+    "reject_if_exclusive": true,
+    "allowed_zones": ["Almería", "Retamar", "El Toyo", "Cabo de Gata", "Huércal de Almería", "Viator", "Aguadulce", "Roquetas de Mar", "Roquetas"],
+    "excluded_zones": ["Vera", "Mojácar", "Níjar", "El Ejido", "Huércal-Overa", "Garrucha", "Carboneras", "Berja", "Adra", "Albox"],
     "never_give_valuation_figures": true,
     "never_quote_fees": true,
     "stop_keywords": ["BAJA", "STOP", "NO MOLESTAR"]
@@ -35,6 +39,7 @@
   "appointment": {
     "type": "Visita de valoración",
     "duration_min": 45,
+    "timezone": "Europe/Madrid",
     "calendar": "REPLACE"
   },
   "crm": {
