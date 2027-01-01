@@ -4,9 +4,7 @@
 > calendar slot and updates the CRM pipeline — tested against a 40-scenario eval suite with hard guardrails.
 > **Demo company and synthetic data.**
 
-**2-min demo:** _Loom link_ <!-- TODO -->
-
-![WhatsApp conversation](docs/whatsapp.png) <!-- TODO: screenshot of the real WhatsApp conversation -->
+![WhatsApp conversation](docs/whatsapp.png)
 
 ## Results
 
@@ -107,4 +105,4 @@ and a token on the GHL webhook · alerting on `error` events · per-client secre
 policy for messages.
 
 ---
-Built by Óscar López — AI engineer (LLM systems in production). Available for freelance work, EN/ES, CET.
+Built by Óscar López — Data Scientist / ML Engineer based in Almería, Spain. EN/ES.
